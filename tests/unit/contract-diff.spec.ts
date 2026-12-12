@@ -60,4 +60,21 @@ describe('contract diff', () => {
 
     expect(result.changes).toEqual([]);
   });
+
+  it('ignores non-method keys that OpenAPI allows on a path item', () => {
+    const endpoints = normalizeSwaggerEndpoints({
+      info: { title: 'API' },
+      paths: {
+        '/users/{id}': {
+          parameters: [{ name: 'id', in: 'path' }],
+          summary: 'User',
+          get: { summary: 'Get user' },
+        },
+      } as never,
+    });
+
+    expect(endpoints).toEqual([
+      { method: 'GET', path: '/users/{id}', summary: 'Get user', auth: true },
+    ]);
+  });
 });

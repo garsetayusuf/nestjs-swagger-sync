@@ -9,15 +9,19 @@ export interface ContractEndpoint {
   auth: boolean;
 }
 
+const HTTP_METHODS = new Set(['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace']);
+
 export function normalizeSwaggerEndpoints(document: SwaggerDocument): ContractEndpoint[] {
   return Object.entries(document.paths)
     .flatMap(([path, methods]) =>
-      Object.entries(methods).map(([method, details]) => ({
-        method: method.toUpperCase(),
-        path: normalizePath(path),
-        summary: details.summary ?? '',
-        auth: true,
-      })),
+      Object.entries(methods)
+        .filter(([method]) => HTTP_METHODS.has(method.toLowerCase()))
+        .map(([method, details]) => ({
+          method: method.toUpperCase(),
+          path: normalizePath(path),
+          summary: details.summary ?? '',
+          auth: true,
+        })),
     )
     .sort(compareEndpoints);
 }
