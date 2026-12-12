@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import axios from 'axios';
 import {
   diffContracts,
+  isPublicOperation,
   normalizePostmanEndpoints,
   normalizeSwaggerEndpoints,
 } from './contract-diff.js';
@@ -16,7 +17,7 @@ export interface SwaggerDocument {
     title?: string;
     description?: string;
   };
-  paths: Record<string, Record<string, { summary?: string }>>;
+  paths: Record<string, Record<string, { summary?: string; security?: unknown[] }>>;
 }
 
 interface PostmanCollectionSummary {
@@ -270,7 +271,7 @@ export class SwaggerSyncService {
       ? undefined
       : await this.fetchCurrentCollection(collection.info.name);
     const diff = diffContracts(
-      normalizeSwaggerEndpoints(swagger),
+      normalizeSwaggerEndpoints(swagger, this.config),
       current ? normalizePostmanEndpoints(current) : [],
     );
     return { collection, ...diff };
@@ -387,7 +388,9 @@ export class SwaggerSyncService {
                 method: method.toUpperCase(),
                 header: [
                   { key: 'Accept', value: 'application/json' },
-                  { key: 'Authorization', value: 'Bearer {{token}}' },
+                  ...(config.skipAuthForPublicEndpoints && isPublicOperation(details)
+                    ? []
+                    : [{ key: 'Authorization', value: 'Bearer {{token}}' }]),
                 ],
                 url: {
                   raw: `{{baseUrl}}${path}`,

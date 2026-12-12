@@ -29,6 +29,12 @@ export interface SwaggerSyncConfig {
    */
   ignorePathWithBearerToken?: string[];
   /**
+   * Leave the `Authorization` header off operations that the OpenAPI document
+   * marks public with an explicit empty `security: []`. Operations with no
+   * `security` field keep the Bearer token. Defaults to `false`.
+   */
+  skipAuthForPublicEndpoints?: boolean;
+  /**
    * Build the collection and run tests without calling the Postman API.
    * Defaults to `false`.
    */

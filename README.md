@@ -190,6 +190,7 @@ SwaggerSyncModule.register({
   collectionName: 'My API',
   runTest: true,
   ignorePathWithBearerToken: [],
+  skipAuthForPublicEndpoints: false,
   dryRun: false,
 });
 ```
@@ -202,6 +203,7 @@ SwaggerSyncModule.register({
 | collectionName            | string   | No                  | Swagger `info.title`, else `API Collection`                 | Postman collection name.                                                                                |
 | runTest                   | boolean  | No                  | `true`                                                      | Probe collection endpoints before upload.                                                               |
 | ignorePathWithBearerToken | string[] | No                  | `[]`                                                        | Exact-match paths excluded from the collection and tests.                                               |
+| skipAuthForPublicEndpoints | boolean | No                  | `false`                                                     | Omit the `Authorization` header on operations with an explicit `security: []`.                          |
 | dryRun                    | boolean  | No                  | `false`                                                     | Build and optionally test the collection without calling Postman.                                       |
 
 `POSTMAN_API_KEY` and `API_BASE_URL` are suggested env names only. The module reads only what you pass in.
@@ -256,6 +258,14 @@ Exact-match Swagger path keys to fully exclude. Matching normalizes leading slas
 
 ```typescript
 ignorePathWithBearerToken: ['/auth/login', '/auth/refresh', '/health'],
+```
+
+### skipAuthForPublicEndpoints
+
+By default every request gets `Authorization: Bearer {{token}}`. Set this to `true` to leave the header off operations that your OpenAPI document marks public with an explicit empty `security: []` (in NestJS, `@ApiSecurity({})` or a global `security` override). Operations with no `security` field keep the token, so turning this on never strips auth from an endpoint that did not declare itself public. The contract diff uses the same rule, so it reports no false auth change:
+
+```typescript
+skipAuthForPublicEndpoints: true,
 ```
 
 ### dryRun

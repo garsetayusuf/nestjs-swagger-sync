@@ -11,7 +11,14 @@ export interface ContractEndpoint {
 
 const HTTP_METHODS = new Set(['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace']);
 
-export function normalizeSwaggerEndpoints(document: SwaggerDocument): ContractEndpoint[] {
+export function isPublicOperation(operation: { security?: unknown }): boolean {
+  return Array.isArray(operation.security) && operation.security.length === 0;
+}
+
+export function normalizeSwaggerEndpoints(
+  document: SwaggerDocument,
+  options: { skipAuthForPublicEndpoints?: boolean } = {},
+): ContractEndpoint[] {
   return Object.entries(document.paths)
     .flatMap(([path, methods]) =>
       Object.entries(methods)
@@ -20,7 +27,7 @@ export function normalizeSwaggerEndpoints(document: SwaggerDocument): ContractEn
           method: method.toUpperCase(),
           path: normalizePath(path),
           summary: details.summary ?? '',
-          auth: true,
+          auth: !(options.skipAuthForPublicEndpoints && isPublicOperation(details)),
         })),
     )
     .sort(compareEndpoints);
