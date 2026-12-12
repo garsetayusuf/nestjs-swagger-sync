@@ -15,7 +15,10 @@ export async function runSwaggerSync(options: SwaggerSyncConfig): Promise<void> 
   };
   const context = await NestFactory.createApplicationContext(rootModule);
   try {
-    await context.get(SwaggerSyncService).syncSwagger();
+    const plan = await context.get(SwaggerSyncService).syncSwagger();
+    if (plan?.blocked) {
+      process.exitCode = 1;
+    }
   } finally {
     await context.close();
   }

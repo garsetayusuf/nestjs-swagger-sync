@@ -191,6 +191,7 @@ SwaggerSyncModule.register({
   runTest: true,
   ignorePathWithBearerToken: [],
   skipAuthForPublicEndpoints: false,
+  blockOnBreaking: false,
   dryRun: false,
 });
 ```
@@ -266,6 +267,14 @@ By default every request gets `Authorization: Bearer {{token}}`. Set this to `tr
 
 ```typescript
 skipAuthForPublicEndpoints: true,
+```
+
+### blockOnBreaking
+
+Set this to `true` to stop a sync when the contract diff finds breaking changes (a removed endpoint or a changed auth rule). The tests and the Postman upload are skipped, the reasons are logged as errors, and `syncSwagger()` returns the plan with `blocked: true`. The standalone `runSwaggerSync` also sets `process.exitCode = 1`, so a CI job fails. Without a Postman API key there is nothing to compare against, so nothing is blocked:
+
+```typescript
+blockOnBreaking: true,
 ```
 
 ### dryRun

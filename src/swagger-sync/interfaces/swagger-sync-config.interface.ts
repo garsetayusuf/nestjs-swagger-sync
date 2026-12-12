@@ -35,6 +35,12 @@ export interface SwaggerSyncConfig {
    */
   skipAuthForPublicEndpoints?: boolean;
   /**
+   * Stop before tests and upload when the contract diff finds breaking
+   * changes. `runSwaggerSync` then sets `process.exitCode = 1`, so a CI job
+   * fails. Defaults to `false`.
+   */
+  blockOnBreaking?: boolean;
+  /**
    * Build the collection and run tests without calling the Postman API.
    * Defaults to `false`.
    */

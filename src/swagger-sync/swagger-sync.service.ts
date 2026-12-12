@@ -274,7 +274,11 @@ export class SwaggerSyncService {
       normalizeSwaggerEndpoints(swagger, this.config),
       current ? normalizePostmanEndpoints(current) : [],
     );
-    return { collection, ...diff };
+    const blocked = this.config.blockOnBreaking === true && diff.counts.breaking > 0;
+    const warnings = blocked
+      ? [`${diff.counts.breaking} breaking change(s) found; sync blocked by blockOnBreaking.`]
+      : diff.warnings;
+    return { collection, ...diff, blocked, warnings };
   }
 
   private async fetchCurrentCollection(name: string): Promise<PostmanCollection | undefined> {
@@ -314,9 +318,9 @@ export class SwaggerSyncService {
     return detail.data.collection;
   }
 
-  async syncSwagger(): Promise<void> {
+  async syncSwagger(): Promise<SyncPlan | undefined> {
     if (this.isSyncing) {
-      return;
+      return undefined;
     }
 
     this.isSyncing = true;
@@ -324,6 +328,12 @@ export class SwaggerSyncService {
     try {
       this.logger.log('Fetching Swagger documentation...');
       const plan = await this.previewSync();
+      if (plan.blocked) {
+        for (const warning of plan.warnings) {
+          this.logger.error(warning);
+        }
+        return plan;
+      }
       if (this.config.runTest ?? true) {
         console.log('');
         await this.apiTestService.runTestsInBackground(plan.collection, this.config.baseUrl);
@@ -334,8 +344,10 @@ export class SwaggerSyncService {
       if (upload) {
         this.logger.log('Collection uploaded successfully.');
       }
+      return plan;
     } catch (error) {
       SwaggerSyncService.logSyncError(this.logger, this.config.baseUrl, error);
+      return undefined;
     } finally {
       this.isSyncing = false;
     }
