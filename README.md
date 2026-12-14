@@ -9,15 +9,12 @@ Turn your NestJS Swagger/OpenAPI docs into a Postman collection, probe every end
 3. Probes every endpoint live against `baseUrl` and prints a test report with status, latency, and response size.
 4. Creates or updates the matching Postman collection by exact name.
 
-## What's new in 6.7.0
+## What's new in 6.9.0
 
-- ESM-first dual distribution: native ESM and CommonJS with matching declarations.
-- `previewSync()` and `SyncPlan` for read-only contract drift inspection.
-- `buildCollection()` for pure in-memory collection generation.
-- `dryRun` to fetch, build, and test without Postman mutation.
-- Swagger URL fallback between `-json` and `/json`.
-- Real compatibility fixtures for NestJS 6 through 12, Express/Fastify, and CJS/ESM.
-- `pnpm test:compat` reads `.nvmrc`, shows one live matrix table in a TTY, and records JSON/Markdown reports.
+- `blockOnBreaking` (6.9.0): opt-in gate that skips tests and the Postman upload when the contract diff finds breaking changes, returning the plan with `blocked: true`; the standalone `runSwaggerSync` also sets `process.exitCode = 1`.
+- `skipAuthForPublicEndpoints` (6.8.0): opt-in removal of the `Authorization` header from operations with an explicit `security: []`.
+- `runSwaggerSync()` (6.8.0): standalone sync against an already-running app, with detailed endpoint probe reports.
+- Fix (6.8.0): non-method keys on OpenAPI path items (such as `parameters`) are ignored instead of becoming fake endpoints.
 
 ## Capabilities at a glance
 
@@ -205,6 +202,7 @@ SwaggerSyncModule.register({
 | runTest                   | boolean  | No                  | `true`                                                      | Probe collection endpoints before upload.                                                               |
 | ignorePathWithBearerToken | string[] | No                  | `[]`                                                        | Exact-match paths excluded from the collection and tests.                                               |
 | skipAuthForPublicEndpoints | boolean | No                  | `false`                                                     | Omit the `Authorization` header on operations with an explicit `security: []`.                          |
+| blockOnBreaking           | boolean  | No                  | `false`                                                     | Stop before tests and upload when the contract diff finds breaking changes.                              |
 | dryRun                    | boolean  | No                  | `false`                                                     | Build and optionally test the collection without calling Postman.                                       |
 
 `POSTMAN_API_KEY` and `API_BASE_URL` are suggested env names only. The module reads only what you pass in.
@@ -380,7 +378,7 @@ Notifications include:
 
 ## Programmatic API
 
-`SwaggerSyncService.syncSwagger(): Promise<void>` runs the full pipeline. Safe to `await` from controllers, cron, or bootstrap. Errors are logged, not rethrown, so the promise resolves after logging.
+`SwaggerSyncService.syncSwagger(): Promise<SyncPlan | undefined>` runs the full pipeline. Safe to `await` from controllers, cron, or bootstrap. It returns `undefined` when a sync is already in flight (re-entry guard). Errors are logged, not rethrown, so the promise resolves after logging.
 
 `SwaggerSyncService.buildCollection(swaggerDocument)` builds a `PostmanCollection` without fetching or uploading. Pass a validated document with `info` and `paths`.
 
@@ -430,9 +428,18 @@ import type {
 - `Postman API returned HTTP <status> for PUT/POST <url>`. Cause: collection write rejected. Fix: inspect key, workspace access, and network.
 - Endpoint missing from collection and tests. Cause: listed in `ignorePathWithBearerToken`. Fix: remove it from the list or use the full OpenAPI path.
 
+## Limitations
+
+- Collections only: the builder reads `info.title`, path, method, `summary` and whether an operation declares `security`. Request bodies, parameters, examples, saved responses, tags and per-operation descriptions are not generated.
+- Auth is a per-request `Authorization` header, not collection-level auth inheritance.
+- No workspace selection — the collection is created in the API key's default workspace.
+- No retries, backoff or 429 handling against the Postman API; a failed upload is logged and reported as `false`.
+- Probes send headers literally, so `Bearer {{token}}` is sent as written; protected endpoints read as 401 unless `ignorePathWithBearerToken` or `skipAuthForPublicEndpoints` is used.
+- Upload is a full-collection PUT by exact collection name, so manual edits in that Postman collection are overwritten.
+
 ## Compatibility
 
-Verified on Node 24, **28/28 passing** — NestJS 6.10.14, 7.6.18, 8.4.7, 9.4.3, 10.4.22, 11.2.7, 12.1.2, each on Express and Fastify, each as ESM and CommonJS. Every case installs the packed tarball with isolated dependencies, boots a real Nest app over HTTP, resolves `SwaggerSyncService` through DI, generates Swagger, and verifies a contract preview. Package `engines` requires Node `>=20.19.0`.
+Verified on Node 24, **28/28 passing** — 7 NestJS majors (6.10.14 → 12.1.2: 6.10.14, 7.6.18, 8.4.7, 9.4.3, 10.4.22, 11.2.7, 12.1.2) × Express/Fastify × CJS/ESM = 28 scenarios. Every case installs the packed tarball with isolated dependencies, boots a real Nest app over HTTP, resolves `SwaggerSyncService` through DI, generates Swagger, and verifies a contract preview. Package `engines` requires Node `>=20.19.0`.
 
 Distribution: `type: module` with `./dist/index.js` (ESM) and `./dist/index.cjs` (CJS), types split per `import`/`require` condition. The published tarball contains only `dist/*`, `README.md`, `LICENSE`, and `package.json`.
 
